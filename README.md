@@ -36,19 +36,18 @@ env:
 
 #### Trusted publishing
 
-The Node.js, .NET and Python publishers can authenticate with GitHub Actions OIDC (trusted publishing) instead of
-long-lived secrets. To set this up, you'll need to:
+The Node.js, .NET and Python publishers can authenticate with GitHub Actions OIDC (trusted publishing) instead of long-lived secrets. To set this up, you'll need to:
 - Grant the publishing job `id-token: write` permissions
 - Omit the long-lived token for the registry (`NODE_AUTH_TOKEN`, `NUGET_PUBLISH_KEY`, `PYPI_PASSWORD`)
 - Pass the appropriate flags to the workflow (documented per-registry below)
 
+Each registry binds its trusted publisher to a GitHub repository and a workflow file name, but they disagree on which file when the publishing job is defined in a reusable workflow. npm checks the workflow that started the run. NuGet and PyPI check the workflow that defines the publishing job. For example, if `ci.yml` calls the reusable `publish.yml`, which runs this action, register `ci.yml` on npm and `publish.yml` on NuGet and PyPI.
+
 ##### npm
 
-Set `npmTrustedPublishing: true` and omit `NODE_AUTH_TOKEN`. The Node.js publisher requires a GitHub-hosted runner,
-npm >= 11.5.1, and Pulumi CLI >= 3.274.1 (which skips the `npm whoami` preflight for tokenless OIDC publishing).
+Set `npmTrustedPublishing: true` and omit `NODE_AUTH_TOKEN`. The Node.js publisher requires a GitHub-hosted runner, npm >= 11.5.1, and Pulumi CLI >= 3.274.1 (which skips the `npm whoami` preflight for tokenless OIDC publishing).
 
-Before publishing, configure the package on npm. The package must already exist, and the npm CLI that configures trust
-must be npm >= 11.15.0:
+Before publishing, configure the package on npm. The package must already exist, and the npm CLI that configures trust must be npm >= 11.15.0:
 
 ```sh
 npm install -g npm@^11.15.0
@@ -69,18 +68,15 @@ npm trust github @pulumi/example \
 
 ##### NuGet
 
-Set `nugetTrustedPublishing: true`, set `nugetUser` to the nuget.org username that owns the
-trusted publishing policy, and omit `NUGET_PUBLISH_KEY`.
+Set `nugetTrustedPublishing: true`, set `nugetUser` to the nuget.org username that owns the trusted publishing policy, and omit `NUGET_PUBLISH_KEY`.
 
-Before publishing, create a trusted publishing policy on nuget.org by following
-[NuGet's trusted publishing guide](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing#github-actions-setup).
+Before publishing, create a trusted publishing policy on nuget.org by following [NuGet's trusted publishing guide](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing#github-actions-setup).
 
 ##### PyPI
 
-Set `pypiTrustedPublishing: true` and omit `PYPI_USERNAME`/`PYPI_PASSWORD`.
+Set `pypiTrustedPublishing: true` and omit `PYPI_USERNAME`/`PYPI_PASSWORD`. The Python publisher uploads with twine >= 6.1.0, which performs the OIDC token exchange itself.
 
-Before publishing, add a trusted publisher to the project on PyPI by following
-[PyPI's trusted publishing guide](https://docs.pypi.org/trusted-publishers/adding-a-publisher/).
+Before publishing, add a trusted publisher to the project on PyPI by following [PyPI's trusted publishing guide](https://docs.pypi.org/trusted-publishers/adding-a-publisher/). PyPI does not officially support registering a reusable workflow ([pypi/warehouse#11096](https://github.com/pypi/warehouse/issues/11096)), so a publisher registered against one may need to be re-registered when PyPI adds support for the calling workflow.
 
 ### Use
 
