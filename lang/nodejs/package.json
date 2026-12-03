@@ -10,7 +10,7 @@
     "test": "npm run typecheck && node --test *.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
+    "@types/node": "^26.6.6",
     "typescript": "^5.9.3"
   }
 }
