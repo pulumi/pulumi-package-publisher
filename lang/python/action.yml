@@ -40,6 +40,11 @@ runs:
           echo "pypiTrustedPublishing is enabled, but PYPI_PASSWORD is set. Remove PYPI_PASSWORD to publish with OIDC."
           exit 1
         fi
+
+        if ! python -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+          echo "PyPI trusted publishing generates attestations with pypi-attestations, which requires Python >= 3.11; found $(python --version 2>&1)."
+          exit 1
+        fi
       shell: bash
     - name: Install Twine
       run: python -m pip install pip 'twine>=6.1.0'
@@ -60,10 +65,12 @@ runs:
     - name: Install pypi-attestations
       if: ${{ inputs.pypiTrustedPublishing == 'true' }}
       # A separate venv keeps sigstore and its dependencies out of the job's Python environment.
+      # attestations-requirements.txt is hash-locked; see attestations-requirements.in to regenerate it.
       run: |
         set -euo pipefail
         python -m venv "${RUNNER_TEMP}/pypi-attestations"
-        "${RUNNER_TEMP}/pypi-attestations/bin/python" -m pip install 'pypi-attestations==0.0.32'
+        "${RUNNER_TEMP}/pypi-attestations/bin/python" -m pip install --require-hashes --no-deps \
+          -r "${GITHUB_ACTION_PATH}/attestations-requirements.txt"
       shell: bash
     - name: Generate PEP 740 attestations
       if: ${{ inputs.pypiTrustedPublishing == 'true' }}
