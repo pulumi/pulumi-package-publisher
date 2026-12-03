@@ -4,5 +4,5 @@
 # After changing this file, regenerate the hash-locked
 # attestations-requirements.txt from this directory with:
 #
-#    uv pip compile --generate-hashes --universal --python-version 3.11 --output-file attestations-requirements.txt attestations-requirements.in
+#    uv pip compile --generate-hashes --universal --python-version=3.11 --output-file=attestations-requirements.txt attestations-requirements.in
 pypi-attestations==0.0.32
