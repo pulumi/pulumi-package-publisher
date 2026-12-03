@@ -57,8 +57,35 @@ runs:
         --skip-existing
         --verbose
       shell: bash
+    - name: Install pypi-attestations
+      if: ${{ inputs.pypiTrustedPublishing == 'true' }}
+      # A separate venv keeps sigstore and its dependencies out of the job's Python environment.
+      run: |
+        set -euo pipefail
+        python -m venv "${RUNNER_TEMP}/pypi-attestations"
+        "${RUNNER_TEMP}/pypi-attestations/bin/python" -m pip install 'pypi-attestations==0.0.32'
+      shell: bash
+    - name: Generate PEP 740 attestations
+      if: ${{ inputs.pypiTrustedPublishing == 'true' }}
+      # twine uploads attestations but does not create them (pypa/twine#1094). Signing uses the
+      # ambient GitHub OIDC credential, which the prerequisites step has already asserted; the
+      # timeout bounds the interactive browser login pypi-attestations falls back to without one.
+      # Each dist gets a <dist>.publish.attestation file next to it.
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+
+        dists=("${{ github.workspace }}"/sdk/python/bin/dist/*.whl "${{ github.workspace }}"/sdk/python/bin/dist/*.tar.gz)
+        if (( ${#dists[@]} == 0 )); then
+          echo "No Python distributions found to sign in ${{ github.workspace }}/sdk/python/bin/dist."
+          exit 1
+        fi
+
+        timeout 5m "${RUNNER_TEMP}/pypi-attestations/bin/pypi-attestations" sign "${dists[@]}" </dev/null
+      shell: bash
     - name: Publish Python SDK with trusted publishing
       if: ${{ inputs.pypiTrustedPublishing == 'true' }}
       # No -u/-p: twine (>= 6.1.0) defaults to __token__ on PyPI and exchanges the GitHub OIDC token itself.
-      run: twine upload --non-interactive --skip-existing --verbose "${{ github.workspace }}/sdk/python/bin/dist/*"
+      # The dist/* glob includes the *.publish.attestation files, which twine attaches to their dists.
+      run: twine upload --non-interactive --skip-existing --verbose --attestations "${{ github.workspace }}/sdk/python/bin/dist/*"
       shell: bash
