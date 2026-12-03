@@ -29,16 +29,10 @@ runs:
       shell: bash
     - name: Validate Package Version
       shell: bash
-      # Ensure that we are publishing only the version that we expect (and that is set in
-      # inputs.version). Otherwise we could publish a version that doesn't match what we
-      # are trying to publish.
-      run: >-
-        ACTUAL="v$(cat ${{ github.workspace }}/sdk/nodejs/bin/package.json | jq .version --raw-output)" &&
-        JS="$(pulumictl convert-version --version "${{ inputs.version }}" --language javascript)" &&
-        if [[ "$ACTUAL" != "$JS" ]]; then
-          echo "Found version $ACTUAL does not match expected version $JS";
-          exit 1;
-        fi
+      run: '"${GITHUB_ACTION_PATH}/validate-version.sh"'
+      env:
+        VERSION: ${{ inputs.version }}
+        PACKAGE_JSON: ${{ github.workspace }}/sdk/nodejs/bin/package.json
     - name: Assert npm trusted publishing prerequisites
       if: ${{ inputs.npmTrustedPublishing == 'true' }}
       run: node "${{ github.action_path }}/assert-trusted-publishing.ts"

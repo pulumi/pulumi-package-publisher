@@ -82,12 +82,10 @@ runs:
       shell: bash
     - name: Assert pre-release
       if: ${{ inputs.assertPrerelease == 'true' }}
-      run: |
-        if [[ "${{ inputs.version }}" =~ "^v[0-9]+\.[0-9]+\.[0-9]+$" ]] then
-        	echo "It looks like you have attempted to publish a non-alpha release by accident."
-        	exit 1;
-        fi
+      run: '"${GITHUB_ACTION_PATH}/assert-prerelease.sh"'
       shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
 
     # `uses:` statements do not support expressions
     # (https://github.com/actions/runner/issues/895), so this is invalid:
@@ -101,9 +99,7 @@ runs:
     # the static requirement by specifying a local static path in downstream `uses:`, and
     # then moving the desired action to the static path at runtime.
     - name: Setup Language Workflows
-      run: |
-        mkdir ./.pulumi-package-publish
-        cp -r ${{ github.action_path }}/lang ./.pulumi-package-publish/lang
+      run: '"${GITHUB_ACTION_PATH}/setup-language-workflows.sh"'
       shell: bash
 
     - name: Nodejs - Publish to NPM
