@@ -74,7 +74,7 @@ Before publishing, create a trusted publishing policy on nuget.org by following 
 
 ##### PyPI
 
-Set `pypiTrustedPublishing: true` and omit `PYPI_USERNAME`/`PYPI_PASSWORD`. The Python publisher uploads with twine >= 6.1.0, which performs the OIDC token exchange itself.
+Set `pypiTrustedPublishing: true` and omit `PYPI_USERNAME`/`PYPI_PASSWORD`. The Python publisher uploads with twine >= 6.1.0, which performs the OIDC token exchange itself. Each distribution is signed with [`pypi-attestations`](https://github.com/trailofbits/pypi-attestations) and uploaded with its [PEP 740](https://peps.python.org/pep-0740/) attestation, which requires Python >= 3.11. Token publishing does not generate attestations, since PyPI only accepts them on trusted publishing uploads.
 
 Before publishing, add a trusted publisher to the project on PyPI by following [PyPI's trusted publishing guide](https://docs.pypi.org/trusted-publishers/adding-a-publisher/). PyPI does not officially support registering a reusable workflow ([pypi/warehouse#11096](https://github.com/pypi/warehouse/issues/11096)), so a publisher registered against one may need to be re-registered when PyPI adds support for the calling workflow.
 

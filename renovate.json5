@@ -1,0 +1,16 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["github>pulumi/renovate-config//default.json5"],
+
+  // Replaces (not merges with) the org list. Adds pip-compile and leaves out
+  // pip_requirements, which would otherwise also match
+  // lang/python/attestations-requirements.txt and bump single pins without
+  // regenerating the hashes.
+  enabledManagers: ["github-actions", "npm", "pip-compile"],
+
+  "pip-compile": {
+    // Match the generated output, not the .in. Renovate re-runs the uv
+    // command recorded in the file header.
+    managerFilePatterns: ["/^lang/python/attestations-requirements\\.txt$/"],
+  },
+}

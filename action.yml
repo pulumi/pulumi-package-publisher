@@ -61,7 +61,8 @@ inputs:
       Publish the Python SDK to PyPI using trusted publishing instead of PYPI_PASSWORD.
 
       When enabled, twine exchanges a GitHub Actions OIDC token for a short-lived
-      PyPI API token. Requires `id-token: write`.
+      PyPI API token, and each distribution is uploaded with a PEP 740 attestation
+      signed by pypi-attestations. Requires `id-token: write` and Python >= 3.11.
     required: false
     default: 'false'
 
