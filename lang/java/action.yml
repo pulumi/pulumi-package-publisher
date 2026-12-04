@@ -22,7 +22,22 @@ runs:
       run: mkdir -p ${{ github.workspace }}/sdk/java && tar -zxf ${{github.workspace}}/sdk/java.tar.gz -C
         ${{github.workspace}}/sdk/java
       shell: bash
+    - name: Check whether the Java SDK is already published
+      id: already-published
+      run: '"${GITHUB_ACTION_PATH}/already-published.sh"'
+      shell: bash
+      env:
+        BUILD_GRADLE: ${{ github.workspace }}/sdk/java/build.gradle
+        VERSION: ${{ inputs.version }}
+    # Reruns after a partial publish find the version on Central and skip it,
+    # like npm's existence check, `dotnet nuget push --skip-duplicate` and
+    # `twine upload --skip-existing`. A failed publish is reconciled against
+    # Central below rather than failing outright, because repo1 can lag a
+    # release long enough for the check above to miss it.
     - name: Publish Java SDK
+      id: publish
+      if: steps.already-published.outputs.published != 'true'
+      continue-on-error: true
       uses: gradle/gradle-build-action@9b814496b50909128c6a52622b416c5ffa04db49
       env:
         PACKAGE_VERSION: ${{ inputs.version }}
@@ -30,3 +45,10 @@ runs:
         arguments: publishToSonatype closeAndReleaseSonatypeStagingRepository
         build-root-directory: ./sdk/java
         gradle-version: ${{ inputs.gradle-version }}
+    - name: Verify the Java SDK reached Maven Central
+      if: steps.publish.outcome == 'failure'
+      run: '"${GITHUB_ACTION_PATH}/already-published.sh" --wait'
+      shell: bash
+      env:
+        BUILD_GRADLE: ${{ github.workspace }}/sdk/java/build.gradle
+        VERSION: ${{ inputs.version }}
