@@ -28,68 +28,27 @@ runs:
       shell: bash
     - name: Assert PyPI trusted publishing prerequisites
       if: ${{ inputs.pypiTrustedPublishing == 'true' }}
-      run: |
-        set -euo pipefail
-
-        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]]; then
-          echo "PyPI trusted publishing requires GitHub Actions OIDC. Set 'id-token: write' on this job."
-          exit 1
-        fi
-
-        if [[ -n "${PYPI_PASSWORD:-}" ]]; then
-          echo "pypiTrustedPublishing is enabled, but PYPI_PASSWORD is set. Remove PYPI_PASSWORD to publish with OIDC."
-          exit 1
-        fi
-
-        if ! python -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
-          echo "PyPI trusted publishing generates attestations with pypi-attestations, which requires Python >= 3.11; found $(python --version 2>&1)."
-          exit 1
-        fi
+      run: '"${GITHUB_ACTION_PATH}/assert-trusted-publishing.sh"'
       shell: bash
     - name: Install Twine
       run: python -m pip install pip 'twine>=6.1.0'
       shell: bash
     - name: Publish Python SDK
       if: ${{ inputs.pypiTrustedPublishing != 'true' }}
-      run: if [ -n "${PYPI_USERNAME}" ] ;
-        then PYPI_PUBLISH_USERNAME=${PYPI_USERNAME};
-        else PYPI_PUBLISH_USERNAME="pulumi";
-        fi &&
-        echo "Publishing Pip package to pypi as ${PYPI_PUBLISH_USERNAME}:" &&
-        twine upload
-        -u "${PYPI_PUBLISH_USERNAME}" -p "${PYPI_PASSWORD}"
-        "${{ github.workspace }}/sdk/python/bin/dist/*"
-        --skip-existing
-        --verbose
+      run: '"${GITHUB_ACTION_PATH}/publish-token.sh"'
       shell: bash
+      env:
+        DIST_DIR: ${{ github.workspace }}/sdk/python/bin/dist
     - name: Install pypi-attestations
       if: ${{ inputs.pypiTrustedPublishing == 'true' }}
-      # A separate venv keeps sigstore and its dependencies out of the job's Python environment.
-      # attestations-requirements.txt is hash-locked; see attestations-requirements.in to regenerate it.
-      run: |
-        set -euo pipefail
-        python -m venv "${RUNNER_TEMP}/pypi-attestations"
-        "${RUNNER_TEMP}/pypi-attestations/bin/python" -m pip install --require-hashes --no-deps \
-          -r "${GITHUB_ACTION_PATH}/attestations-requirements.txt"
+      run: '"${GITHUB_ACTION_PATH}/install-pypi-attestations.sh"'
       shell: bash
     - name: Generate PEP 740 attestations
       if: ${{ inputs.pypiTrustedPublishing == 'true' }}
-      # twine uploads attestations but does not create them (pypa/twine#1094). Signing uses the
-      # ambient GitHub OIDC credential, which the prerequisites step has already asserted; the
-      # timeout bounds the interactive browser login pypi-attestations falls back to without one.
-      # Each dist gets a <dist>.publish.attestation file next to it.
-      run: |
-        set -euo pipefail
-        shopt -s nullglob
-
-        dists=("${{ github.workspace }}"/sdk/python/bin/dist/*.whl "${{ github.workspace }}"/sdk/python/bin/dist/*.tar.gz)
-        if (( ${#dists[@]} == 0 )); then
-          echo "No Python distributions found to sign in ${{ github.workspace }}/sdk/python/bin/dist."
-          exit 1
-        fi
-
-        timeout 5m "${RUNNER_TEMP}/pypi-attestations/bin/pypi-attestations" sign "${dists[@]}" </dev/null
+      run: '"${GITHUB_ACTION_PATH}/sign-attestations.sh"'
       shell: bash
+      env:
+        DIST_DIR: ${{ github.workspace }}/sdk/python/bin/dist
     - name: Publish Python SDK with trusted publishing
       if: ${{ inputs.pypiTrustedPublishing == 'true' }}
       # No -u/-p: twine (>= 6.1.0) defaults to __token__ on PyPI and exchanges the GitHub OIDC token itself.
